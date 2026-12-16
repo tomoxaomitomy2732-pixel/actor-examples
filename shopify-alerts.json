@@ -1,0 +1,428 @@
+{
+  "name": "Filter Shopify restocks and price drops by variant with Apify",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "name": "Alert rules",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "id": "e31880b6-a503-460b-bed7-75cd9f3b6907",
+      "position": [
+        230,
+        240
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "demo",
+              "value": true,
+              "type": "boolean",
+              "id": "e3c15927-bd61-4820-9e08-a658671ab9c0"
+            },
+            {
+              "name": "minimumDropPct",
+              "value": 10,
+              "type": "number",
+              "id": "8fa99b91-f5ec-4fdb-8c20-597d7556ac8c"
+            },
+            {
+              "name": "alertRestocks",
+              "value": true,
+              "type": "boolean",
+              "id": "b52ab0bd-f482-454b-82dd-4bb18d4844e0"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Preview manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "id": "918c6a20-098e-4ccf-a2bc-f0c39a0be1e1",
+      "position": [
+        0,
+        110
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Daily at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "id": "1011d6f6-a7e3-490d-bf1d-c21362a65954",
+      "position": [
+        0,
+        370
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Use sample data",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "4b4732df-056c-4042-bafa-42b4042af1d1",
+      "position": [
+        470,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f00e47e4-3dec-42fa-b3fe-d9c448ab4b9c",
+              "leftValue": "={{ $json.demo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Sample variants",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "875cd3be-3095-4f49-b9ec-ad1802dbd044",
+      "position": [
+        710,
+        80
+      ],
+      "parameters": {
+        "jsCode": "return (function shopDemo(){\n return [['price_drop, restocked',100,75,true],['price_drop',100,98,true],['sold_out',40,40,false],['restocked',80,80,true],['currency_reset',null,30,true],['baseline',null,30,true]].map(([status,previousPrice,price,available],i)=>({json:{shop:'https://example.org',title:'Trail shoe',variant:'Size '+(i+6),variantId:String(i+1),status,previousPrice,price,available,currency:'USD',url:'https://example.org/shoe?variant='+(i+1)}}));\n})()"
+      }
+    },
+    {
+      "name": "Check Shopify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "7c56d8fa-0143-4306-80c2-b585ff205b52",
+      "position": [
+        710,
+        430
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/shui000~shopify-price-monitor/run-sync-get-dataset-items?maxTotalChargeUsd=0.04",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"stores\": [\n    \"https://www.allbirds.com\",\n    \"https://www.puravidabracelets.com\"\n  ],\n  \"maxProducts\": 5,\n  \"changesOnly\": false,\n  \"watchlist\": \"n8n-price\"\n}",
+        "options": {
+          "timeout": 240000
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Evaluate variant changes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "8155bfb6-3dff-492b-ad11-f6cbb4ef5d66",
+      "position": [
+        960,
+        240
+      ],
+      "parameters": {
+        "jsCode": "function clean(obj){return Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,typeof v==='string'&&/^\\s*[+=@-]/.test(v)?\"'\"+v:v??'']))}\nreturn (function prices(){\n const p=$('Alert rules').first().json;\n const rows=new Map();\n for(const {json:r} of $input.all()){\n  if(!r.variantId||!r.shop)continue;\n  const flags=(r.status||'').split(',').map(x=>x.trim());\n  const pct=r.previousPrice>0&&r.price!=null?Math.round(10000*(r.price/r.previousPrice-1))/100:null;\n  const reasons=[];\n  if(r.available===true&&!flags.includes('currency_reset')){\n   if(flags.includes('price_drop')&&pct!==null&&pct<0&&-pct>=p.minimumDropPct)reasons.push('Price drop');\n   if(flags.includes('restocked')&&p.alertRestocks)reasons.push('Back in stock');\n  }\n  const obj={alert:reasons.join(' + '),shop:r.shop,product:r.title,variant:r.variant,variantId:r.variantId,sku:r.sku,currency:r.currency,price:r.price,previous:r.previousPrice,changePct:flags.includes('currency_reset')?null:pct,discountPct:r.discountPercent,available:r.available,event:r.status,url:r.url};\n  rows.set(r.shop+'|'+r.variantId,obj);\n }\n return [...rows.values()].sort((a,b)=>(a.changePct??0)-(b.changePct??0)).map(row=>({json:clean(row)}));\n})()"
+      }
+    },
+    {
+      "name": "Variant history snapshot",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "id": "062f196d-bd13-425b-9599-5726424cfdef",
+      "position": [
+        1240,
+        20
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "Variant-history-snapshot.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "Worth an alert",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "c4b3441d-e6d5-4aaa-bbf9-aac380ca104d",
+      "position": [
+        1240,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f00e47e4-3dec-42fa-b3fe-d9c448ab4b9c",
+              "leftValue": "={{ !!$json.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Stock alerts",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "id": "3cb75525-2190-4c2c-9023-2ce6e9261291",
+      "position": [
+        1500,
+        160
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "Stock-alerts.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "Summarize alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "bf4b0875-bca6-4d40-b33d-74aedb0cf68a",
+      "position": [
+        1500,
+        390
+      ],
+      "parameters": {
+        "jsCode": "const rows=$input.all().map(i=>i.json);return [{json:{count:rows.length,text:rows.slice(0,30).map(r=>[r.alert,r.product,r.variant,r.currency,r.price,r.changePct===''?'':r.changePct+'%',r.url].join(' | ')).join('\\n')+(rows.length>30?'\\nFull list in Stock alerts CSV.':'')}}];"
+      }
+    },
+    {
+      "name": "Optional email to yourself",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "id": "b04970ec-b5e2-4440-83d8-849e58a9fe00",
+      "position": [
+        1750,
+        390
+      ],
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "",
+        "subject": "=02-price-alerts | {{ $json.count }} rows",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {}
+      },
+      "disabled": true
+    },
+    {
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "8cdb6847-4652-4753-aa33-db408f8869c7",
+      "position": [
+        -40,
+        -300
+      ],
+      "parameters": {
+        "width": 610,
+        "height": 320,
+        "content": "## Catch meaningful price changes\nRun manually with demo on. Six variants produce two in-stock alerts. One item qualifies for both rules and appears once. Adjust the drop threshold in Alert rules. Restocks can trigger independently.",
+        "color": 7
+      }
+    },
+    {
+      "name": "Live setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "f8fcca90-28f7-4bae-bf8d-32859d3208ba",
+      "position": [
+        610,
+        -300
+      ],
+      "parameters": {
+        "width": 580,
+        "height": 320,
+        "content": "## Live data\nTurn demo off. Open **Check Shopify** and edit the JSON input. Add Header Auth with Authorization and Bearer YOUR_TOKEN in credentials. Keep changesOnly false and use a unique watchlist.\n\nI maintain the [Actor](https://apify.com/shui000/shopify-price-monitor) and may earn from paid runs. Event cap $0.04 per run.",
+        "color": 5
+      }
+    },
+    {
+      "name": "Using results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "66335ac9-b75f-4404-919e-43d6a912d565",
+      "position": [
+        1230,
+        -340
+      ],
+      "parameters": {
+        "width": 680,
+        "height": 300,
+        "content": "## Review before scheduling\nSnapshot includes all observed variants. Alerts exclude sold-out items, baselines and currency resets. Change compares observations, discount uses the current compare-at price.\n\nOnly qualifying items reach the optional digest. Configure SMTP and both addresses before enabling it. Check the timezone and budget before scheduling.",
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Preview manually": {
+      "main": [
+        [
+          {
+            "node": "Alert rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily at 9": {
+      "main": [
+        [
+          {
+            "node": "Alert rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert rules": {
+      "main": [
+        [
+          {
+            "node": "Use sample data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use sample data": {
+      "main": [
+        [
+          {
+            "node": "Sample variants",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Shopify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample variants": {
+      "main": [
+        [
+          {
+            "node": "Evaluate variant changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Shopify": {
+      "main": [
+        [
+          {
+            "node": "Evaluate variant changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate variant changes": {
+      "main": [
+        [
+          {
+            "node": "Variant history snapshot",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Worth an alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Worth an alert": {
+      "main": [
+        [
+          {
+            "node": "Stock alerts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Summarize alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize alerts": {
+      "main": [
+        [
+          {
+            "node": "Optional email to yourself",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

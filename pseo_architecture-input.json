@@ -1,0 +1,9 @@
+{
+  "competitorDomains": [
+    "https://moz.com/sitemap.xml",
+    "https://yoast.com/sitemap_index.xml"
+  ],
+  "maxUrlsPerDomain": 1500,
+  "maxSamplePagesTotal": 12,
+  "includeFamilyDetails": true
+}

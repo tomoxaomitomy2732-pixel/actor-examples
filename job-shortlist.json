@@ -1,0 +1,466 @@
+{
+  "name": "Shortlist jobs, explain role changes and audit ATS coverage with Apify",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "name": "Search preferences",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "id": "4fd10582-16c8-4676-b31a-b7ff123975ae",
+      "position": [
+        240,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a7fd186d-9ab8-4040-9eba-f2305f0f1ae3",
+              "name": "demo",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "17920b43-1d95-4527-b511-3d5425df02d4",
+              "name": "titles",
+              "type": "string",
+              "value": "engineer, analyst"
+            },
+            {
+              "id": "958540ac-1bad-43da-bb37-e158058649dc",
+              "name": "exclude",
+              "type": "string",
+              "value": "intern, principal"
+            },
+            {
+              "id": "598d0cb0-6978-4aef-bc97-a7699cca2d4d",
+              "name": "locations",
+              "type": "string",
+              "value": "remote, boston"
+            },
+            {
+              "id": "1ea4b357-2990-4f3a-930e-94696ac4a19c",
+              "name": "boards",
+              "type": "string",
+              "value": "greenhouse:greenhouse, lever:includedhealth, ashby:ashby"
+            },
+            {
+              "id": "79f555ef-ebd6-4fe4-9688-311a2afdf932",
+              "name": "watchlist",
+              "type": "string",
+              "value": "shortlist-v2"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Preview manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "id": "2e5eedcf-c974-4288-849a-2f03f1d06480",
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Daily at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "id": "e63e7efe-4ad7-49b0-9dac-b6e910b6b9a8",
+      "position": [
+        0,
+        420
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Use sample data",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "6e1924b2-4024-4f64-a15f-5f0ca2cdd40c",
+      "position": [
+        500,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f00e47e4-3dec-42fa-b3fe-d9c448ab4b9c",
+              "leftValue": "={{ $json.demo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Six sample jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "e1564dff-bb22-4d01-968f-dc377ce641df",
+      "position": [
+        760,
+        100
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n const boards=$input.first().json.boards.split(',').map(x=>x.trim());\n const jobs=[\n [0,'new','Data analyst','Remote'],[0,'changed','Platform engineer','Boston',{location:'Denver',salary:'90k USD'}],\n [1,'removed','QA engineer','Remote'],[1,'new','Engineering intern','Remote'],\n [0,'unchanged','Data analyst','Remote'],[1,'new','Support engineer','London']];\n return jobs.map(([index,status,title,location,previous={}],i)=>({json:{board:boards[index]||'sample',jobId:String(i+1),jobUrl:'https://example.org/jobs/'+(i+1),title,status,location,previous,changedFields:Object.keys(previous),salary:i===1?'105k USD':''}}));\n})();"
+      }
+    },
+    {
+      "name": "Fetch live boards",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "07d42992-5e73-4b30-8906-0fbafd8ef3a3",
+      "position": [
+        760,
+        460
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/shui000~ats-hiring-monitor/run-sync-get-dataset-items?maxTotalChargeUsd=0.09",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ boards: $json.boards.split(',').map(b => b.trim()).filter(Boolean), watchlist: $json.watchlist, changesOnly: false }) }}",
+        "options": {
+          "timeout": 240000
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Deduplicate board and job IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "6b51bf39-43d3-473d-a90a-108c1e32b3f9",
+      "position": [
+        1020,
+        280
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n const unique=new Map();\n for(const {json:r} of $input.all()){\n  if(!r.board||!r.jobId||!r.status)continue;\n  unique.set(r.board+'|'+r.jobId,r);\n }\n return [...unique.values()].map(json=>({json}));\n})();"
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Check board coverage",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "0b9ca161-3d66-414d-88ce-43d40e43cc5f",
+      "position": [
+        1290,
+        40
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n const p=$('Search preferences').first().json;\n const boards=[...new Set(p.boards.split(',').map(b=>b.trim()).filter(Boolean))];\n return boards.map(board=>{\n  const rows=$input.all().map(i=>i.json).filter(r=>r.board?.toLowerCase()===board.toLowerCase());\n  const counts=Object.fromEntries(['baseline','new','changed','removed','unchanged'].map(k=>[k,rows.filter(r=>r.status===k).length]));\n  return {json:{board:/^[=+@-]/.test(board)?\"'\"+board:board,coverage:rows.length?'Rows received':'No rows - verify in Apify',...counts}};\n });\n})();"
+      }
+    },
+    {
+      "name": "Compare old and current fit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "fb039528-5ab3-4d15-a17e-6f17e68f79aa",
+      "position": [
+        1290,
+        460
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n const p=$('Search preferences').first().json;\n const terms=v=>v.toLowerCase().split(',').map(t=>t.trim()).filter(Boolean);\n const include=terms(p.titles),exclude=terms(p.exclude),places=terms(p.locations);\n function fit(r){\n  const title=(r.title||'').toLowerCase(),place=[r.location,r.workplace].join(' ').toLowerCase();\n  return (!include.length||include.some(t=>title.includes(t)))&&!exclude.some(t=>title.includes(t))&&(!places.length||places.some(t=>place.includes(t)));\n }\n const out=[];\n for(const {json:r} of $input.all()){\n  if(!['baseline','new','changed','removed'].includes(r.status))continue;\n  const before=r.status==='changed'&&fit({...r,...r.previous}),now=fit(r);\n  if(!now&&!before)continue;\n  const action=r.status==='removed'?'No longer listed':!now?'No longer matches':r.status==='changed'&&!before?'New match':r.status==='changed'?'Review edits':r.status==='baseline'?'Initial match':'New listing';\n  const changes=(r.changedFields||[]).map(k=>k+' ['+(r.previous?.[k]||'unknown')+' → '+(r[k]||'unknown')+']').join(', ');\n  const data={action,title:r.title,location:r.location,workplace:r.workplace,salary:r.salary,changes,board:r.board,jobId:r.jobId,url:r.jobUrl};\n  out.push({json:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,typeof v==='string'&&/^\\s*[+=@-]/.test(v)?\"'\"+v:v??'']))});\n }\n return out;\n})();"
+      }
+    },
+    {
+      "name": "Board coverage",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "id": "98286a70-5bb6-4304-a408-5412d1bf4ffb",
+      "position": [
+        1570,
+        40
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "Board-coverage.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "Job shortlist",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "id": "e70b6af5-2aa8-4b2d-9e9f-cd09740e216c",
+      "position": [
+        1570,
+        340
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "Job-shortlist.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "Group matches and closures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "5c762222-4660-42d4-b101-2f5e4a39a744",
+      "position": [
+        1570,
+        610
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n const rows=$input.all().map(i=>i.json);\n const sections=[],order=['New match','New listing','Review edits','No longer matches','No longer listed','Initial match'];\n let left=30;\n for(const label of order){\n  const group=rows.filter(r=>r.action===label);\n  if(!group.length)continue;\n  sections.push(label+' ('+group.length+')');\n  for(const r of group.slice(0,left)){sections.push([r.title,r.location,r.changes,r.url].filter(Boolean).join(' | '));left--}\n }\n if(rows.length>30)sections.push('See the Job shortlist CSV in n8n for all matches.');\n return [{json:{count:rows.length,text:sections.join('\\n')}}];\n})();"
+      }
+    },
+    {
+      "name": "Optional personal digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "id": "8bc00b41-498e-4103-868d-9c349b254391",
+      "position": [
+        1840,
+        610
+      ],
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "",
+        "subject": "=Job watch | {{ $json.count }} updates",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {}
+      },
+      "disabled": true
+    },
+    {
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "6bc79f6a-d741-4dfe-b95f-54ea36a14e48",
+      "position": [
+        -50,
+        -280
+      ],
+      "parameters": {
+        "width": 660,
+        "height": 340,
+        "content": "## Find roles that newly match your search\nChoose **Preview manually** with demo on. No token needed. Six sample jobs give three relevant updates and one board with no rows. Download both CSV files from the Binary tabs.\n\nIn **Search preferences**, edit comma-separated title and location fragments. Each list accepts any match. Exclusions override titles. Clear a list to remove that constraint.",
+        "color": 7
+      }
+    },
+    {
+      "name": "Live setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "1121faff-d04e-43e8-a358-bd96528f03e7",
+      "position": [
+        670,
+        -280
+      ],
+      "parameters": {
+        "width": 490,
+        "height": 320,
+        "content": "## Switch to live boards\nSet demo to false. Use a unique watchlist and up to three provider:slug boards. In Fetch live boards add Header Auth with Authorization and Bearer YOUR_TOKEN in credentials.\n\n[Apify Actor](https://apify.com/shui000/ats-hiring-monitor) · I maintain this Actor and may earn from usage. Event cap $0.09 per run.",
+        "color": 5
+      }
+    },
+    {
+      "name": "Interpret results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "de5d7694-41b7-42c0-9135-235dfb4a566c",
+      "position": [
+        1230,
+        -280
+      ],
+      "parameters": {
+        "width": 710,
+        "height": 250,
+        "content": "## Check coverage before trusting a quiet day\nBoard coverage counts the full response before filtering. No rows can mean an empty board, a skipped check or a failure. Inspect the Apify run summary. The demo deliberately omits board three. HTTP errors stop the workflow.",
+        "color": 4
+      }
+    },
+    {
+      "name": "Delivery",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "0ac25fb1-a646-404a-aa7f-b3ba33d99a52",
+      "position": [
+        630,
+        770
+      ],
+      "parameters": {
+        "width": 1260,
+        "height": 230,
+        "content": "## Review and deliver\nThe first live run includes initial matches. Later checks include edits that move roles into or out of your search. Removal requires two successful misses. Unchanged roles stay out of the shortlist.\n\nFor email, configure SMTP and both addresses before enabling the digest. No matches means no digest. Switch off demo and check your timezone and credits before publishing. Each live check can use credits.",
+        "color": 6
+      }
+    }
+  ],
+  "connections": {
+    "Preview manually": {
+      "main": [
+        [
+          {
+            "node": "Search preferences",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily at 9": {
+      "main": [
+        [
+          {
+            "node": "Search preferences",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search preferences": {
+      "main": [
+        [
+          {
+            "node": "Use sample data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use sample data": {
+      "main": [
+        [
+          {
+            "node": "Six sample jobs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch live boards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Six sample jobs": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate board and job IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch live boards": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate board and job IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate board and job IDs": {
+      "main": [
+        [
+          {
+            "node": "Check board coverage",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Compare old and current fit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check board coverage": {
+      "main": [
+        [
+          {
+            "node": "Board coverage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare old and current fit": {
+      "main": [
+        [
+          {
+            "node": "Job shortlist",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Group matches and closures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Group matches and closures": {
+      "main": [
+        [
+          {
+            "node": "Optional personal digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

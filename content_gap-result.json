@@ -1,0 +1,23 @@
+{
+  "analyzedCompetitors": 3,
+  "missingSubtopicsCount": 2,
+  "missingSubtopics": [
+    {
+      "topic": "on-page seo optimize",
+      "representativeHeading": "Optimize on-page SEO",
+      "headingLevel": 3,
+      "competitorCoverage": 2,
+      "totalCompetitors": 3,
+      "coveragePct": 66.7,
+      "coveredByTarget": false,
+      "exampleHeadings": [
+        "Optimize on-page SEO",
+        "On-page SEO"
+      ],
+      "sourceUrls": [
+        "https://moz.com/learn/seo/what-is-seo",
+        "https://yoast.com/what-is-seo/"
+      ]
+    }
+  ]
+}

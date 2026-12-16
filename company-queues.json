@@ -1,0 +1,349 @@
+{
+  "name": "Split company websites into evidence-backed shortlists and research queues with Apify",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "name": "Review rules",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "id": "53e6bd49-1ce2-4576-a84b-61dcb9000328",
+      "position": [
+        230,
+        240
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "name": "demo",
+              "value": true,
+              "type": "boolean",
+              "id": "25c8c1bb-3823-4f2d-8eb2-9ecb3b850445"
+            },
+            {
+              "name": "minimumMatchPct",
+              "value": 50,
+              "type": "number",
+              "id": "5d276851-d4bc-4ea1-ada3-baaac9cb138d"
+            },
+            {
+              "name": "requireDirect",
+              "value": true,
+              "type": "boolean",
+              "id": "f86e7a8c-0888-4ff6-86e3-3ce1cbb70831"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Preview manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "id": "de4f095b-05f1-492e-9cfb-ed7b463bd028",
+      "position": [
+        0,
+        110
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Use sample data",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "096aede3-40f4-41c3-8463-ac393449ee64",
+      "position": [
+        470,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f00e47e4-3dec-42fa-b3fe-d9c448ab4b9c",
+              "leftValue": "={{ $json.demo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Sample websites",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "e07588af-1b24-4ec5-a3fd-5fbb202e6b29",
+      "position": [
+        710,
+        80
+      ],
+      "parameters": {
+        "jsCode": "return (function leadDemo(){\n return [['studio',100,'direct'],['agency',50,'link_only'],['maker',75,'direct'],['studio',25,'direct'],['tools',25,'not_found']].map(([name,matchPercent,status],i)=>{\n const website='https://'+name+'.example.org/',email='team@'+name+'.example.org',link=website+'contact';\n return {json:{website,title:name,status,matchPercent,matchedTerms:['python','analytics','cloud','data'].slice(0,matchPercent/25),emails:status==='direct'?[email]:[],contactLinks:status==='link_only'?[link]:[],warnings:i===2?[{reason:'timeout'}]:[],evidence:[{value:status==='direct'?email:link,source:website}]}};\n });\n})()"
+      }
+    },
+    {
+      "name": "Check websites",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "b82bad60-3535-47ab-8d4e-460cee421aad",
+      "position": [
+        710,
+        430
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/shui000~website-lead-qualifier/run-sync-get-dataset-items?maxTotalChargeUsd=0.05",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"websites\": [\n    \"https://www.w3.org/\",\n    \"https://www.djangoproject.com/\"\n  ],\n  \"keywords\": [\n    \"Python\",\n    \"standards\"\n  ],\n  \"maxPages\": 2\n}",
+        "options": {
+          "timeout": 240000
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "name": "Verify evidence by domain",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "id": "b241b62f-7e2b-457d-9bdd-b47bdf898109",
+      "position": [
+        960,
+        240
+      ],
+      "parameters": {
+        "jsCode": "function clean(obj){return Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,typeof v==='string'&&/^\\s*[+=@-]/.test(v)?\"'\"+v:v??'']))}\nreturn (function companies(){\n const p=$('Review rules').first().json;\n const domains=new Map();\n for(const {json:r} of $input.all()){\n  if(!r.website)continue;\n  const domain=r.website.toLowerCase().replace(/^https?:\\/\\/(www\\.)?/,'').split(/[/?#]/)[0];\n  const points=r.matchPercent??-1;\n  const contact=r.emails?.[0]||r.forms?.[0]||r.phones?.[0]||r.contactLinks?.[0]||'';\n  const source=r.evidence?.find(e=>e.value===contact)?.source||'';\n  const issues=[];\n  if(r.error||r.warnings?.length)issues.push('Check incomplete pages');\n  if(points<0)issues.push('No score');\n  else if(points<p.minimumMatchPct)issues.push('Low keyword overlap');\n  if(!contact||!source)issues.push('Verify contact source');\n  if(p.requireDirect&&r.status!=='direct')issues.push('Find direct channel');\n  const obj={queue:issues.length?'Research':'Shortlist',reason:issues.join(' / ')||'Meets rules',company:r.title||domain,domain,site:r.website,matchPct:r.matchPercent,terms:(r.matchedTerms||[]).join(', '),channel:r.status,contact,source,warnings:(r.warnings||[]).map(w=>w.reason||String(w)).join(', ')};\n  const prior=domains.get(domain);\n  if(!prior||obj.queue==='Shortlist'&&prior.queue!=='Shortlist'||obj.queue===prior.queue&&points>(prior.matchPct??-1))domains.set(domain,obj);\n }\n return [...domains.values()].sort((a,b)=>(b.matchPct??-1)-(a.matchPct??-1)).map(row=>({json:clean(row)}));\n})()"
+      }
+    },
+    {
+      "name": "Ready to review",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "2a502704-1935-4c03-84e4-a3825680e90f",
+      "position": [
+        1240,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f00e47e4-3dec-42fa-b3fe-d9c448ab4b9c",
+              "leftValue": "={{ $json.queue === 'Shortlist' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Company shortlist",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "id": "b69849df-85a5-45a5-8d8f-f9c1ac28c150",
+      "position": [
+        1500,
+        160
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "Company-shortlist.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "Research queue",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "id": "e577e0f8-5bcf-4374-8945-d220f15069c5",
+      "position": [
+        1500,
+        560
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "research.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "Start here",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "9fee6c2d-6ab0-4ff1-9a65-20eb431dcbca",
+      "position": [
+        -40,
+        -300
+      ],
+      "parameters": {
+        "width": 610,
+        "height": 320,
+        "content": "## Build a research queue\nRun manually with demo on. Five sites produce one shortlisted company and three research tasks after duplicate domains are merged. Adjust the match threshold or allow contact links in Review rules.",
+        "color": 7
+      }
+    },
+    {
+      "name": "Live setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "6660b330-046a-4a51-bc0e-1d5a88e6cf7c",
+      "position": [
+        610,
+        -300
+      ],
+      "parameters": {
+        "width": 580,
+        "height": 320,
+        "content": "## Live data\nTurn demo off. Open **Check websites** and edit the JSON input. Add Header Auth with Authorization and Bearer YOUR_TOKEN in credentials. Replace sample sites and keywords. Keep batches small.\n\nI maintain the [Actor](https://apify.com/shui000/website-lead-qualifier) and may earn from paid runs. Event cap $0.05 per run.",
+        "color": 5
+      }
+    },
+    {
+      "name": "Using results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "id": "d876556b-1b16-44a7-adce-6768bdd7dcd2",
+      "position": [
+        1230,
+        -340
+      ],
+      "parameters": {
+        "width": 680,
+        "height": 300,
+        "content": "## Check the source\nEach domain keeps a qualifying row first, then the highest keyword coverage. Partial pages, missing evidence or weak matches go to Research. Check the reason and source before acting. This workflow sends no messages.\n\nOnly nonempty queues produce CSV files. Check the Apify summary for missing websites.",
+        "color": 4
+      }
+    }
+  ],
+  "connections": {
+    "Preview manually": {
+      "main": [
+        [
+          {
+            "node": "Review rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review rules": {
+      "main": [
+        [
+          {
+            "node": "Use sample data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use sample data": {
+      "main": [
+        [
+          {
+            "node": "Sample websites",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check websites",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample websites": {
+      "main": [
+        [
+          {
+            "node": "Verify evidence by domain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check websites": {
+      "main": [
+        [
+          {
+            "node": "Verify evidence by domain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify evidence by domain": {
+      "main": [
+        [
+          {
+            "node": "Ready to review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready to review": {
+      "main": [
+        [
+          {
+            "node": "Company shortlist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Research queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

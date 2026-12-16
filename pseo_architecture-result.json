@@ -1,0 +1,48 @@
+{
+  "domainsAnalyzed": 2,
+  "totalSitemapUrlsAnalyzed": 3000,
+  "totalFamiliesDetected": 21,
+  "totalPagesSampled": 12,
+  "topCompetitorFamilies": [
+    {
+      "recordType": "family",
+      "role": "competitor",
+      "domain": "moz.com",
+      "urlPattern": "/blog/how-to-{action}",
+      "archetype": "Glossary / Wiki / Learn",
+      "urlCount": 78,
+      "shareOfSitePct": 5.2,
+      "recent90dCount": 3,
+      "recent365dCount": 11,
+      "pseoConfidence": 91,
+      "hasParametricSlug": true,
+      "sampleUrls": [
+        "https://moz.com/blog/how-to-be-an-effective-mentor-whiteboard-friday",
+        "https://moz.com/blog/how-to-do-better-keyword-research",
+        "https://moz.com/blog/how-to-invest-in-seo",
+        "https://moz.com/blog/how-to-content-strategy",
+        "https://moz.com/blog/how-to-diagnose-seo-traffic-drops"
+      ],
+      "sampledCount": 2,
+      "inferredTitleFormula": "How {Variable} - Moz",
+      "inferredH1Formula": "How {Variable}",
+      "repeatingH2Skeleton": [
+        "What are the key qualities of a mentor?",
+        "How to cultivate a successful mentoring relationship",
+        "Quantity vs. quality of keywords",
+        "How many keywords should you target?",
+        "Removing automation"
+      ],
+      "avgWordCount": 1459,
+      "avgTableCount": 0.0,
+      "avgListCount": 2.0,
+      "avgInternalLinks": 5.0,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "Article",
+        "Organization"
+      ],
+      "templateQuality": "High-Depth pSEO"
+    }
+  ]
+}
