@@ -12,7 +12,13 @@ Inspect real report excerpts or try an n8n workflow with sample data before conn
 
 Open an input file, copy the JSON into the corresponding Actor and check the Pricing tab before starting. Results are excerpts from earlier runs. Live websites change. The scores are editorial signals and cannot establish actual ranking or traffic changes.
 
-## Three n8n demos
+## Compare public job feeds without an API key
+
+[Open the direct job monitor and walkthrough](direct-job-monitor/). Try a two-day comparison with the native Compare Datasets node. It labels new listings, edited roles and missing jobs. You can export a CSV without setting up email.
+
+For live data it reads one small Greenhouse board, one US Lever board and one Ashby board. Test connectivity from your n8n host before publishing. The demo and recorded-response tests passed locally. Direct access depends on your network and the public endpoints.
+
+## Three n8n demos with optional Apify inputs
 
 Download the workflow JSON using the raw file button on GitHub. In n8n choose **Import from File** and run **Preview manually** with demo enabled. Open the Binary tab on each CSV node to see the results. You can leave the workflow inactive.
 

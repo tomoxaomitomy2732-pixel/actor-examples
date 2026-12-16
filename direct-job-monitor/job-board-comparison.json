@@ -1,0 +1,823 @@
+{
+  "name": "Compare Greenhouse, Lever and Ashby job boards and export daily changes",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "name": "Choose boards",
+      "id": "652bb35e-e2af-43df-9bb9-bbd94171229b",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        310
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6ad22d0a-5d8b-4005-93f8-042477ad9a19",
+              "name": "demo",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "f2110c2e-fe5d-4ba4-999c-fa357bbef7e2",
+              "name": "greenhouse",
+              "type": "string",
+              "value": "greenhouse"
+            },
+            {
+              "id": "3b8c8c1e-b1aa-484c-9d0c-8aee321142ce",
+              "name": "lever",
+              "type": "string",
+              "value": "includedhealth"
+            },
+            {
+              "id": "daa7f12b-46b7-4645-ad5e-3695aac37be0",
+              "name": "ashby",
+              "type": "string",
+              "value": "ashby"
+            },
+            {
+              "id": "05a9f7df-575c-47cc-b508-88b9317b94bb",
+              "name": "titleContains",
+              "type": "string",
+              "value": ""
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "name": "Test manually",
+      "id": "28e53f9a-67a6-4195-b1aa-a365a68116e4",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Daily at 9",
+      "id": "b98fd118-a0f5-41f1-9d05-bba23496d141",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        430
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Preview sample data",
+      "id": "97af9d61-9ced-4884-95e2-f26a8b708669",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        455,
+        310
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f00e47e4-3dec-42fa-b3fe-d9c448ab4b9c",
+              "leftValue": "={{ $json.demo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Today in the demo",
+      "id": "bca61304-5e98-40e1-9a24-4a7e5bf3ff66",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1070,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n return [{json:{body:{meta:{total:2},jobs:[{id:1,title:'Data analyst',location:{name:'Remote'},absolute_url:'https://example.org/a'},{id:2,title:'Designer',location:{name:'Rome'},absolute_url:'https://example.org/b'}]}}},{json:{body:[{id:'3',text:'Product manager',categories:{location:'Paris'},hostedUrl:'https://example.org/c'}]}},{json:{body:{jobs:[{id:'4',title:'Engineer',location:'Sydney',isListed:true,jobUrl:'https://example.org/d'}]}}}];\n})();"
+      }
+    },
+    {
+      "name": "Wait for all boards",
+      "id": "be384764-621e-4569-9df4-79565d004b69",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1080,
+        450
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      }
+    },
+    {
+      "name": "Greenhouse",
+      "id": "804c4199-e402-46d0-9568-c7a982aa9005",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        170
+      ],
+      "parameters": {
+        "url": "=https://boards-api.greenhouse.io/v1/boards/{{ encodeURIComponent($json.greenhouse) }}/jobs",
+        "options": {
+          "timeout": 25000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500
+    },
+    {
+      "name": "Lever US",
+      "id": "d13ff15a-c16c-4e5e-a252-e589fec90e53",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        425
+      ],
+      "parameters": {
+        "url": "=https://api.lever.co/v0/postings/{{ encodeURIComponent($json.lever) }}?mode=json&limit=100",
+        "options": {
+          "timeout": 25000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500
+    },
+    {
+      "name": "Ashby",
+      "id": "152d3cb9-25ca-487a-aa22-043dbd8f91a7",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        680
+      ],
+      "parameters": {
+        "url": "=https://api.ashbyhq.com/posting-api/job-board/{{ encodeURIComponent($json.ashby) }}",
+        "options": {
+          "timeout": 25000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500
+    },
+    {
+      "name": "Validate and normalize",
+      "id": "a4544553-5361-49fc-9706-f65c0a003854",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1330,
+        260
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n const c=$('Choose boards').first().json;\n const raw=$input.all().map(i=>i.json.body);\n if(raw.length!==3||!Array.isArray(raw[0]?.jobs)||raw[0].jobs.length!==raw[0].meta?.total||!Array.isArray(raw[1])||raw[1].length>=100||!Array.isArray(raw[2]?.jobs))throw Error('Incomplete board response or Lever has 100+ roles. Prior snapshot preserved.');\n const jobs=[],seen=new Set();\n [raw[0].jobs,raw[1],raw[2].jobs.filter(r=>r.isListed)].forEach((group,i)=>{\n  const provider=['greenhouse','lever','ashby'][i];\n  if(!group.length)throw Error('No open roles on '+provider+'. Verify board before using this snapshot.');\n  for(const r of group){\n   const key=provider+'/'+c[provider]+'/'+r.id,title=r.title||r.text,url=r.absolute_url||r.hostedUrl||r.jobUrl,location=r.location?.name||r.categories?.location||r.location||'';\n   if(!r.id||!title||!/^https?:\\/\\//.test(url)||seen.has(key))throw Error('Invalid or duplicate role on '+provider);\n   seen.add(key);jobs.push({key,title,location:String(location),url});\n  }\n });\n if(jobs.length>500)throw Error('Choose smaller boards. This example stores up to 500 roles.');\n const state=$getWorkflowStaticData('global');\n const scope=JSON.stringify([c.greenhouse,c.lever,c.ashby]);\n let prior=state.scope===scope?state.jobs:null;\n if(c.demo){\n  prior=[{...jobs[0],location:'London'},jobs[2],jobs[3],{key:'lever/demo/5',title:'UX writer',location:'Remote',url:'https://example.org/e'}];\n }else if($execution.mode!=='manual'){state.scope=scope;state.jobs=jobs}\n return [{json:{jobs,prior:prior||jobs}}];\n})();"
+      }
+    },
+    {
+      "name": "Compare by board and job ID",
+      "id": "214aa9bb-f373-4b9f-bc2f-73373b0af605",
+      "type": "n8n-nodes-base.compareDatasets",
+      "typeVersion": 2.3,
+      "position": [
+        1840,
+        240
+      ],
+      "parameters": {
+        "mergeByFields": {
+          "values": [
+            {
+              "field1": "key",
+              "field2": "key"
+            }
+          ]
+        },
+        "resolve": "includeBoth",
+        "options": {}
+      }
+    },
+    {
+      "name": "Previous roles",
+      "id": "8b451f80-2a81-4e8c-8a03-f9af150e6327",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1570,
+        110
+      ],
+      "parameters": {
+        "fieldToSplitOut": "prior",
+        "options": {}
+      }
+    },
+    {
+      "name": "Current roles",
+      "id": "b75876e8-f6e5-4576-bb62-2947714ca583",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1570,
+        440
+      ],
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "options": {}
+      }
+    },
+    {
+      "name": "Collect changes",
+      "id": "b48c1382-8141-477d-91f9-07390f7da891",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2650,
+        290
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      }
+    },
+    {
+      "name": "Missing roles",
+      "id": "14305628-eb29-472d-810f-bd46764daf05",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2370,
+        30
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1f6003e9-fee6-46ea-9452-e3ac07ec732b",
+              "name": "event",
+              "type": "string",
+              "value": "Missing"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "name": "Edited roles",
+      "id": "896c712b-a324-423e-bbe8-8d816209708b",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2370,
+        280
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "83d2584f-356b-4502-83e3-f63f7689ffd4",
+              "name": "event",
+              "type": "string",
+              "value": "Edited"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "name": "Show before and after",
+      "id": "14057041-2f59-495a-8cf2-ec20be9b3851",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2110,
+        280
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n return $input.all().map(({json:r})=>{\n  const now={...r.keys,...r.same},details=[];\n  for(const [field,pair] of Object.entries(r.different)){now[field]=pair.inputB;details.push(field+' ['+pair.inputA+' → '+pair.inputB+']')}\n  return {json:{...now,details:details.join(' | ')}};\n });\n })();"
+      }
+    },
+    {
+      "name": "New roles",
+      "id": "8a11c912-7586-4d1f-bb4b-09c7c08d04a3",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2370,
+        530
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "644afe25-2d95-4e6c-ac73-f3e920f7263f",
+              "name": "event",
+              "type": "string",
+              "value": "New"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "name": "Match role titles",
+      "id": "d47d0919-0ef4-480e-9adf-9d7ed761a138",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2870,
+        290
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3151688d-7e7d-4dce-be57-e94d13fc3a2d",
+              "leftValue": "={{ $json.title }}",
+              "rightValue": "={{ $('Choose boards').first().json.titleContains }}",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Prepare review columns",
+      "id": "ef6ba659-8ec5-4999-bd38-59395fb8ee87",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3090,
+        290
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n const escape=s=>typeof s==='string'&&/^\\s*[=+@-]/.test(s)?\"'\"+s:s??'';\n return $input.all().map(({json:r})=>({json:{event:r.event,title:escape(r.title),location:escape(r.location),details:escape(r.details),url:r.url,key:r.key}}));\n})();"
+      }
+    },
+    {
+      "name": "Role changes",
+      "id": "78a43d5c-9e69-4f1b-8d4d-c33ad8f3ce5e",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        3320,
+        140
+      ],
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "Role changes.csv",
+          "headerRow": true
+        }
+      }
+    },
+    {
+      "name": "One digest",
+      "id": "c07973dd-0615-4135-a17e-1bc70d7e0019",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3320,
+        470
+      ],
+      "parameters": {
+        "jsCode": "return (function(){\n const rows=$input.all().map(i=>i.json);\n return [{json:{count:rows.length,text:rows.slice(0,30).map(r=>[r.event,r.title,r.location,r.details,r.url].filter(Boolean).join(' | ')).join('\\n')+'\\nSee Role changes for the full CSV. Missing roles need manual verification.'}}];\n})();"
+      }
+    },
+    {
+      "name": "Optional SMTP digest",
+      "id": "d322c2da-b0e5-410f-b0e9-18336972852e",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3550,
+        470
+      ],
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "",
+        "subject": "=Job watch | {{ $json.count }} updates",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {}
+      },
+      "disabled": true
+    },
+    {
+      "name": "Start here",
+      "id": "6fe72e9e-0bc0-4a47-a775-104bf8911b85",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -45,
+        -315
+      ],
+      "parameters": {
+        "width": 680,
+        "height": 350,
+        "content": "## Which job listings changed?\nRun **Test manually** with demo on. Inspect **Compare by board and job ID**. One designer is new, a data analyst moved from London to Remote, a writer is missing and two jobs stayed the same. Download **Role changes → Binary**.\n\nSet titleContains to analyst and run again to see one edit. Clear the field for all updates.",
+        "color": 7
+      }
+    },
+    {
+      "name": "Connect boards",
+      "id": "7ed5bce2-d9b2-4686-9212-ed117819245f",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        710,
+        -340
+      ],
+      "parameters": {
+        "width": 720,
+        "height": 270,
+        "content": "## Public APIs · no token required\nChange each slug in Choose boards and turn demo off. Use one board per provider. Lever supports US hosting and fewer than 100 roles. Use small boards with at least one role each, 500 roles total at most.\n\nNetwork errors retry once. Failed, empty or truncated responses stop the run to protect history.",
+        "color": 5
+      }
+    },
+    {
+      "name": "Snapshots",
+      "id": "3a3cfda3-02e5-468e-a3ec-f8c857f73500",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1510,
+        -340
+      ],
+      "parameters": {
+        "width": 750,
+        "height": 285,
+        "content": "## How history works\nManual runs preview data. Publish for daily history. The first successful scheduled run saves a baseline in workflow static data. Changing board slugs resets it. Avoid overlapping runs.\n\nOpen Current roles to inspect a baseline. Same items stop at Compare. A missing role is a signal to check the listing, not proof of a hire.",
+        "color": 4
+      }
+    },
+    {
+      "name": "Delivery",
+      "id": "89ff9dee-36f3-413a-ae7b-ec032e3ff9c4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2720,
+        -240
+      ],
+      "parameters": {
+        "width": 920,
+        "height": 260,
+        "content": "## Optional email\nFilter on current title or the last title of a missing role. Configure SMTP, From and To before enabling email. The digest lists up to 30 rows. All matches are in the CSV. No matches means no email or CSV.\n\nCheck the schedule timezone and switch off demo before publishing.",
+        "color": 6
+      }
+    }
+  ],
+  "connections": {
+    "Test manually": {
+      "main": [
+        [
+          {
+            "node": "Choose boards",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Daily at 9": {
+      "main": [
+        [
+          {
+            "node": "Choose boards",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Choose boards": {
+      "main": [
+        [
+          {
+            "node": "Preview sample data",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Preview sample data": {
+      "main": [
+        [
+          {
+            "node": "Today in the demo",
+            "index": 0,
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "node": "Greenhouse",
+            "index": 0,
+            "type": "main"
+          },
+          {
+            "node": "Lever US",
+            "index": 0,
+            "type": "main"
+          },
+          {
+            "node": "Ashby",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Greenhouse": {
+      "main": [
+        [
+          {
+            "node": "Wait for all boards",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Lever US": {
+      "main": [
+        [
+          {
+            "node": "Wait for all boards",
+            "index": 1,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Ashby": {
+      "main": [
+        [
+          {
+            "node": "Wait for all boards",
+            "index": 2,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Today in the demo": {
+      "main": [
+        [
+          {
+            "node": "Validate and normalize",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Wait for all boards": {
+      "main": [
+        [
+          {
+            "node": "Validate and normalize",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Validate and normalize": {
+      "main": [
+        [
+          {
+            "node": "Previous roles",
+            "index": 0,
+            "type": "main"
+          },
+          {
+            "node": "Current roles",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Previous roles": {
+      "main": [
+        [
+          {
+            "node": "Compare by board and job ID",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Current roles": {
+      "main": [
+        [
+          {
+            "node": "Compare by board and job ID",
+            "index": 1,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Compare by board and job ID": {
+      "main": [
+        [
+          {
+            "node": "Missing roles",
+            "index": 0,
+            "type": "main"
+          }
+        ],
+        [],
+        [
+          {
+            "node": "Show before and after",
+            "index": 0,
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "node": "New roles",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Missing roles": {
+      "main": [
+        [
+          {
+            "node": "Collect changes",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Show before and after": {
+      "main": [
+        [
+          {
+            "node": "Edited roles",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Edited roles": {
+      "main": [
+        [
+          {
+            "node": "Collect changes",
+            "index": 1,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "New roles": {
+      "main": [
+        [
+          {
+            "node": "Collect changes",
+            "index": 2,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Collect changes": {
+      "main": [
+        [
+          {
+            "node": "Match role titles",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Match role titles": {
+      "main": [
+        [
+          {
+            "node": "Prepare review columns",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare review columns": {
+      "main": [
+        [
+          {
+            "node": "Role changes",
+            "index": 0,
+            "type": "main"
+          },
+          {
+            "node": "One digest",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "One digest": {
+      "main": [
+        [
+          {
+            "node": "Optional SMTP digest",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  }
+}
