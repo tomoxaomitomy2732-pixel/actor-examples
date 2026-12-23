@@ -1,0 +1,4 @@
+mode,review,topic,coverage_percent,competitors,example_urls,target
+gap_analysis,Check heading,Optimize on-page SEO,100.0,2,https://moz.com/learn/seo/what-is-seo | https://yoast.com/what-is-seo/,https://developers.google.com/search/docs/fundamentals/seo-starter-guide
+gap_analysis,Check heading,What is SEO and how does it work?,100.0,2,https://moz.com/learn/seo/what-is-seo | https://yoast.com/what-is-seo/,https://developers.google.com/search/docs/fundamentals/seo-starter-guide
+gap_analysis,missing,seo started,100.0,2,,https://developers.google.com/search/docs/fundamentals/seo-starter-guide

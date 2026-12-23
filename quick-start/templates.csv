@@ -1,0 +1,4 @@
+domain,pattern,pages,share_percent,sample_count,title_formula,h1_formula,repeating_h2,example_urls
+moz.com,/blog/how-to-{action},78,5.2,2,How {Variable} - Moz,How {Variable},,https://moz.com/blog/how-to-be-an-effective-mentor-whiteboard-friday | https://moz.com/blog/how-to-do-better-keyword-research | https://moz.com/blog/how-to-invest-in-seo
+yoast.com,/help/how-to-{action},55,3.7,2,{Variable} • Yoast,{Variable} (e.g. 'How to install a plugin from the WordPress plugin repos'),,https://yoast.com/help/how-to-install-a-plugin-from-the-wordpress-plugin-repository/ | https://yoast.com/help/how-to-edit-robots-txt-through-yoast-seo/ | https://yoast.com/help/how-to-use-the-emoji-picker-in-yoast-seo-premium/
+moz.com,/blog/{slug},1384,92.3,0,,,,https://moz.com/blog/study-opportunity-ai-citations | https://moz.com/blog/aging-local-content | https://moz.com/blog/seo-business-synergies

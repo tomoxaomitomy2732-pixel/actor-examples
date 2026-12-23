@@ -2,6 +2,21 @@
 
 Inspect real report excerpts or try an n8n workflow with sample data before connecting an Apify account. I maintain the linked Actors and may earn from paid runs. Reading these samples and using demo mode makes no Apify requests.
 
+## Preview a spreadsheet or copy a small input
+
+The CSV links open on GitHub without running an Actor. To try a live check, open a JSON example, copy its contents into the linked Actor’s JSON input and review the current price before starting. Amounts below assume successful events at the listed rates, as of December 23, 2026.
+
+| Task | Example input | CSV preview or first step | Example event cost |
+| --- | --- | --- | --- |
+| [Find missing topics](https://apify.com/shui000/seo-geo-content-gap-analyzer) | [One page and two rivals](quick-start/headings.json) | [Headings with source links](quick-start/headings.csv) | $0.035 |
+| [Compare page templates](https://apify.com/shui000/seo-pseo-architecture-template-mapper) | [Two domains and four samples](quick-start/templates.json) | [URL patterns](quick-start/templates.csv) | $0.06 |
+| [Review possible overlap](https://apify.com/shui000/seo-cannibalization-content-decay-auditor) | [Eight pages](quick-start/overlap.json) | [Pairs and page actions](quick-start/overlap.csv) | $0.062 |
+| [Monitor hiring](https://apify.com/shui000/ats-hiring-monitor) | [One board](quick-start/hiring.json) | Save the first baseline, then check the same watchlist for edits. | $0.03 per check |
+| [Track Shopify stock](https://apify.com/shui000/shopify-price-monitor) | [Three products](quick-start/products.json) | Compare variant IDs on repeat runs. The feed order can change. | $0.012 for three products |
+| [Qualify a website](https://apify.com/shui000/website-lead-qualifier) | [One site and two terms](quick-start/company.json) | Verify the source of a contact and review matched terms. | $0.008 per site |
+
+CSV excerpts come from local runs of the same analysis code. The template preview omits long H2 text. Live results can change. Repeat checks for jobs and products also incur event charges when nothing changes. An analyzed site counts even if no contact is found.
+
 ## Choose an SEO report
 
 | Question | Example from a saved run | Files |

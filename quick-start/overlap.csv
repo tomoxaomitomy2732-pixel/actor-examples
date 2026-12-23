@@ -1,0 +1,4 @@
+review,page,other_page,suggestion,severity,similarity,decay_score,evidence
+Compare pair,https://yoast.com/sequence-segments-google-analytics/,https://yoast.com/google-analytics-segments-blog/,differentiate_intent,medium,0.356,,segment | segments | analytics | google analytics | session | sessions | create | based
+Review page,https://yoast.com/how-to-remove-www-from-your-url/,,REFRESH,,,52,Severely outdated content (~97 months / 8+ yrs since update)
+Review page,https://yoast.com/google-analytics-segments-blog/,,REFRESH,,,52,Overlaps with 1 competing page(s) on site | Severely outdated content (~97 months / 8+ yrs since update)

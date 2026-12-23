@@ -1,0 +1,8 @@
+{
+  "stores": [
+    "https://www.allbirds.com"
+  ],
+  "maxProducts": 3,
+  "watchlist": "first-look",
+  "changesOnly": false
+}
